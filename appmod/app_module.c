@@ -12,6 +12,22 @@
 
 #define MAX_CAP ((SIZE_MAX / 3) / sizeof(void*))
 
+
+// public use -----------
+
+typedef struct {
+	void **data, **names;
+	char *err_str;
+	size_t length, index;
+	uint32_t err1, err2;
+	int32_t pass;
+} app_module_func_params_t;
+
+
+// module use -----------
+
+typedef void (*app_module_func_t)(app_module_func_params_t *params);
+
 void app_module_alloc(void ***const funcs, void ***const data, void ***const names, const size_t cap) {
 	if (cap > 0 && cap <= MAX_CAP) {
 		const size_t size_new = cap * 3 * sizeof(void*);

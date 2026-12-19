@@ -15,16 +15,6 @@
 extern "C" {
 #endif
 
-typedef struct {
-	void **data, **names;
-	char *err_str;
-	size_t length, index;
-	uint32_t err1, err2;
-	int32_t pass;
-} app_module_func_params_t;
-
-typedef void (*app_module_func_t)(app_module_func_params_t *params);
-
 void app_module_alloc(void ***funcs, void ***data, void ***names, size_t cap);
 void app_module_realloc(void ***funcs, void ***data, void ***names, size_t len, size_t cap, int *ok);
 void app_module_run(void **funcs, void **data, void **names, size_t len, int32_t passes, uint32_t *err1, uint32_t *err2, size_t *err_idx, char **err_str);

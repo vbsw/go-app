@@ -29,9 +29,9 @@ type Error struct {
 
 // Module provides abstraction to C functions and its data.
 type Module interface {
+	AsError(num1, num2 uint, str string) error
 	// CBatch returns pointer to C function, C data and C string name.
 	CBatch(task Task) (unsafe.Pointer, unsafe.Pointer, unsafe.Pointer)
-	AsError(num1, num2 uint, str string) error
 	SetCData(task Task, data unsafe.Pointer)
 }
 
@@ -93,6 +93,21 @@ func NewBatch(batchCap, modulesCap int) *Batch {
 	return batch
 }
 
+// AddModule adds modules to batch.Modules.
+func (batch *Batch) AddModule(module ...Module) {
+	batch.Modules = append(batch.Modules, module...)
+}
+
+// Close releases C memory and nils modules.
+func (batch *Batch) Close() {
+	if cap(batch.Funcs) > 0 {
+		funcs, data, names := batch.Funcs[:1], batch.Data[:1], batch.Names[:1]
+		C.app_module_free(&funcs[0], &data[0], &names[0])
+		batch.Funcs, batch.Data, batch.Names = nil, nil, nil
+	}
+	batch.Modules = nil
+}
+
 // EnsureCap makes sure capacity is available. If not, memory will be reallocated.
 func (batch *Batch) EnsureCap(batchCap, modulesCap int) {
 	if batchCap >= 0 {
@@ -130,16 +145,6 @@ func (batch *Batch) EnsureCap(batchCap, modulesCap int) {
 	}
 }
 
-// Close releases C memory and nulls modules.
-func (batch *Batch) Close() {
-	if cap(batch.Funcs) > 0 {
-		funcs, data, names := batch.Funcs[:1], batch.Data[:1], batch.Names[:1]
-		C.app_module_free(&funcs[0], &data[0], &names[0])
-		batch.Funcs, batch.Data, batch.Names = nil, nil, nil
-	}
-	batch.Modules = nil
-}
-
 // SetBatch sets functions, data and names for Run. Applies to all when indices empty.
 //
 // Precondition (in case indices not empty):
@@ -159,6 +164,11 @@ func (batch *Batch) SetBatch(task Task, indices ...int) {
 			batch.Funcs[i], batch.Data[i], batch.Names[i] = batch.Modules[modIndex].CBatch(task)
 		}
 	}
+}
+
+// SetModules sets batch.Modules.
+func (batch *Batch) SetModules(module ...Module) {
+	batch.Modules = append(batch.Modules[:0], module...)
 }
 
 // Run does batch data processing.
@@ -261,12 +271,12 @@ func (batch *Batch) Release() *Batch {
 	return nil
 }
 
-// RemoveFDN removes C functions, data and names from batch.
+// RemoveBatch removes C functions, data and names from batch.
 //
 // Precondition:
 //
 //	len(indices) == 0 || len(batch.Funcs) >= len(indices) && indices[i] < indices[i+1] && 0 <= indices[i] < len(batch.Funcs)
-func (batch *Batch) RemoveFDN(indices ...int) {
+func (batch *Batch) RemoveBatch(indices ...int) {
 	if len(indices) > 0 {
 		var gap, gapFrom, gapTo int
 		for _, index := range indices {
@@ -295,12 +305,12 @@ func (batch *Batch) RemoveFDN(indices ...int) {
 	}
 }
 
-// RemoveModules removes modules from batch.
+// RemoveModule removes modules from batch.
 //
 // Precondition:
 //
 //	len(indices) == 0 || len(batch.Modules) >= len(indices) && indices[i] < indices[i+1] && 0 <= indices[i] < len(batch.Modules)
-func (batch *Batch) RemoveModules(indices ...int) {
+func (batch *Batch) RemoveModule(indices ...int) {
 	if len(indices) > 0 {
 		var gap, gapFrom, gapTo int
 		for _, index := range indices {

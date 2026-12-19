@@ -273,7 +273,7 @@ func (batch *Batch) Release() *Batch {
 
 // RemoveBatch removes C functions, data and names from batch.
 //
-// Precondition:
+// Precondition (in case indices not empty):
 //
 //	len(indices) == 0 || len(batch.Funcs) >= len(indices) && indices[i] < indices[i+1] && 0 <= indices[i] < len(batch.Funcs)
 func (batch *Batch) RemoveBatch(indices ...int) {
@@ -307,7 +307,7 @@ func (batch *Batch) RemoveBatch(indices ...int) {
 
 // RemoveModule removes modules from batch.
 //
-// Precondition:
+// Precondition (in case indices not empty):
 //
 //	len(indices) == 0 || len(batch.Modules) >= len(indices) && indices[i] < indices[i+1] && 0 <= indices[i] < len(batch.Modules)
 func (batch *Batch) RemoveModule(indices ...int) {

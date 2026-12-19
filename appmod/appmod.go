@@ -21,7 +21,7 @@ type Task int
 
 // Error is returned by Run.
 type Error struct {
-	Index uint
+	Index int
 	Num1  uint
 	Num2  uint
 	Str   string
@@ -57,7 +57,7 @@ const (
 	maxInt      = int((^uint(0)) >> 1)
 	batchChunks = 3
 	MaxBatchCap = int(min((maxIntSize/batchChunks)/uint64(unsafe.Sizeof(unsafe.Pointer(nil))), uint64(maxInt)))
-	MaxPasses   = int(min(int64(maxInt), int64(^uint32(0))))
+	MaxPasses   = int(^uint32(0)>>1) - 2
 )
 
 // NewBatch creates and returns new Batch.
@@ -103,16 +103,21 @@ func (batch *Batch) EnsureCap(batchCap, modulesCap int) {
 			}
 			if cap(batch.Funcs) < batchCap {
 				var funcs, data, names *unsafe.Pointer
-				if len(batch.Funcs) > 0 {
+				var ok C.int
+				length := len(batch.Funcs)
+				if length > 0 {
 					funcs, data, names = &batch.Funcs[0], &batch.Data[0], &batch.Names[0]
-					C.app_module_realloc(&funcs, &data, &names, C.size_t(len(batch.Funcs)), C.size_t(batchCap))
+					C.app_module_realloc(&funcs, &data, &names, C.size_t(length), C.size_t(batchCap), &ok)
 				} else {
 					C.app_module_alloc(&funcs, &data, &names, C.size_t(batchCap))
+					if funcs != nil {
+						ok = 1
+					}
 				}
-				if funcs != nil {
-					batch.Funcs = unsafe.Slice(funcs, batchCap)
-					batch.Data = unsafe.Slice(data, batchCap)
-					batch.Names = unsafe.Slice(names, batchCap)
+				if ok == 1 {
+					batch.Funcs = unsafe.Slice(funcs, batchCap)[:length]
+					batch.Data = unsafe.Slice(data, batchCap)[:length]
+					batch.Names = unsafe.Slice(names, batchCap)[:length]
 				} else {
 					panic("C memory allocation failed")
 				}
@@ -161,12 +166,13 @@ func (batch *Batch) Run(passes int) *Error {
 	var err *Error
 	if passes > 0 && len(batch.Funcs) > 0 {
 		if passes <= MaxPasses {
-			var err1, err2, err_idx C.uint32_t
+			var err1, err2 C.uint32_t
+			var err_idx C.size_t
 			var err_str *C.char
-			C.app_module_run(&batch.Funcs[0], &batch.Data[0], &batch.Names[0], C.size_t(len(batch.Funcs)), C.uint32_t(passes), &err1, &err2, &err_idx, &err_str)
+			C.app_module_run(&batch.Funcs[0], &batch.Data[0], &batch.Names[0], C.size_t(len(batch.Funcs)), C.int32_t(passes), &err1, &err2, &err_idx, &err_str)
 			if err1 != 0 {
 				err = new(Error)
-				err.Index = uint(err_idx)
+				err.Index = int(err_idx)
 				err.Num1 = uint(err1)
 				err.Num2 = uint(err2)
 				if err_str != nil {
